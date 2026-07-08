@@ -16,6 +16,8 @@ func TestIntersectImbalanced(t *testing.T) {
 		{1000, 10},
 		{100, 10000},
 		{10000, 100},
+		{10, 150},
+		{10, 170},
 	}
 	size := 16
 	prng := rand.New(rand.NewSource(42))
@@ -52,6 +54,8 @@ func BenchmarkIntersectScale(b *testing.B) {
 		{"ImbalancedSmallFirst_N10_M10000", 10, 10000},
 		{"ImbalancedLargeFirst_N10000_M10", 10000, 10},
 		{"BalancedGuardrail_N1000_M1000", 1000, 1000},
+		{"Crossover_Below_Ratio_15_N10_M150", 10, 150},
+		{"Crossover_Above_Ratio_17_N10_M170", 10, 170},
 	}
 	size := 16
 	prng := rand.New(rand.NewSource(42))
