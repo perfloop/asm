@@ -46,6 +46,44 @@ func TestIntersectImbalanced(t *testing.T) {
 	}
 }
 
+func make16ByteItem(val int) []byte {
+	buf := make([]byte, 16)
+	buf[0] = byte(val >> 24)
+	buf[1] = byte(val >> 16)
+	buf[2] = byte(val >> 8)
+	buf[3] = byte(val)
+	return buf
+}
+
+func TestIntersectDuplicates(t *testing.T) {
+	size := 16
+	// 3 copies of 4
+	smaller := make([]byte, 0, size*3)
+	for i := 0; i < 3; i++ {
+		smaller = append(smaller, make16ByteItem(4)...)
+	}
+
+	// 5 copies of 4, followed by 1000 copies of unique larger values (e.g., 5, 6, 7...) to trigger the 256x imbalance Factor
+	larger := make([]byte, 0, size*1005)
+	for i := 0; i < 5; i++ {
+		larger = append(larger, make16ByteItem(4)...)
+	}
+	for i := 5; i < 1005; i++ {
+		larger = append(larger, make16ByteItem(i)...)
+	}
+
+	buf := make([]byte, len(smaller)+len(larger))
+	actual := Intersect(buf[:0], smaller, larger, size)
+
+	// We expect exactly 3 copies of 4 because min(3, 5) = 3
+	expect := make([]byte, 0, size*3)
+	for i := 0; i < 3; i++ {
+		expect = append(expect, make16ByteItem(4)...)
+	}
+
+	assertArraysEqual(t, expect, actual, size)
+}
+
 func BenchmarkIntersectScale(b *testing.B) {
 	scales := []struct {
 		name string

@@ -25,14 +25,20 @@ func Intersect(dst, a, b []byte, size int) []byte {
 	}
 
 	var pos int
-	const imbalanceFactor = 16
+	imbalanceFactor := 16
+	isAVX := size == 16 && cpu.X86.Has(x86.AVX)
+	if isAVX {
+		// Bypassing highly optimized AVX assembly (intersect16) too early introduces regression,
+		// so we require a larger imbalance factor when AVX is active.
+		imbalanceFactor = 256
+	}
 
 	switch {
 	case len(a)*imbalanceFactor <= len(b):
 		pos = intersectBinary(dst, a, b, size)
 	case len(b)*imbalanceFactor <= len(a):
 		pos = intersectBinary(dst, b, a, size)
-	case size == 16 && cpu.X86.Has(x86.AVX):
+	case isAVX:
 		pos = intersect16(dst, a, b)
 	default:
 		pos = intersectGeneric(dst, a, b, size)
@@ -87,18 +93,23 @@ func binarySearchRange(block []byte, target []byte, size int, low int) (int, boo
 	high := len(block)/size - 1
 	lowIdx := low / size
 	insertIdx := len(block) / size
+	foundIdx := -1
 	for lowIdx <= high {
 		mid := (lowIdx + high) / 2
 		midOffset := mid * size
 		cmp := bytes.Compare(block[midOffset:midOffset+size], target)
 		if cmp == 0 {
-			return midOffset, true
+			foundIdx = midOffset
+			high = mid - 1
 		} else if cmp < 0 {
 			lowIdx = mid + 1
 		} else {
 			insertIdx = mid
 			high = mid - 1
 		}
+	}
+	if foundIdx != -1 {
+		return foundIdx, true
 	}
 	return insertIdx * size, false
 }
