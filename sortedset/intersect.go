@@ -25,7 +25,13 @@ func Intersect(dst, a, b []byte, size int) []byte {
 	}
 
 	var pos int
+	const imbalanceFactor = 16
+
 	switch {
+	case len(a)*imbalanceFactor <= len(b):
+		pos = intersectBinary(dst, a, b, size)
+	case len(b)*imbalanceFactor <= len(a):
+		pos = intersectBinary(dst, b, a, size)
 	case size == 16 && cpu.X86.Has(x86.AVX):
 		pos = intersect16(dst, a, b)
 	default:
@@ -53,4 +59,46 @@ func intersectGeneric(dst, a, b []byte, size int) int {
 		}
 	}
 	return k
+}
+
+// intersectBinary intersects a smaller sorted set with a larger sorted set
+// by binary-searching elements of the smaller set in the larger set.
+// It maintains a low-bound cursor to restrict the search space, achieving O(N log(M/N)) complexity.
+func intersectBinary(dst, smaller, larger []byte, size int) int {
+	k := 0
+	low := 0
+	for i := 0; i < len(smaller); i += size {
+		target := smaller[i : i+size]
+		idx, found := binarySearchRange(larger, target, size, low)
+		if found {
+			copy(dst[k:k+size], target)
+			k += size
+			low = idx + size
+		} else {
+			low = idx
+		}
+	}
+	return k
+}
+
+// binarySearchRange searches for target in block[low:] and returns the index
+// of the target or the first index where block[index] > target.
+func binarySearchRange(block []byte, target []byte, size int, low int) (int, bool) {
+	high := len(block)/size - 1
+	lowIdx := low / size
+	insertIdx := len(block) / size
+	for lowIdx <= high {
+		mid := (lowIdx + high) / 2
+		midOffset := mid * size
+		cmp := bytes.Compare(block[midOffset:midOffset+size], target)
+		if cmp == 0 {
+			return midOffset, true
+		} else if cmp < 0 {
+			lowIdx = mid + 1
+		} else {
+			insertIdx = mid
+			high = mid - 1
+		}
+	}
+	return insertIdx * size, false
 }
